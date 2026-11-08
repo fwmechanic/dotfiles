@@ -1,0 +1,7 @@
+#!/bin/sh
+# Tcl ignores the next line, which starts gitk from a shell. \
+exec /usr/bin/wish "$HOME/.local/share/git-tk-hidpi/launch.tcl" -name gitk /usr/bin/gitk -- "$@"
+
+# git gui also launches gitk as a Tcl script using its own wish executable.
+set argv [linsert $argv 0 /usr/bin/gitk]
+source [file join $env(HOME) .local share git-tk-hidpi launch.tcl]

@@ -13,3 +13,10 @@ README.md
 .work.sh
 .work_secrets.sh
 {{ end }}
+
+# Git's Tcl/Tk launchers use Linux system paths.
+{{ if ne .chezmoi.os "linux" }}
+.local/bin/wish
+.local/bin/gitk
+.local/share/git-tk-hidpi/
+{{ end }}

@@ -47,3 +47,23 @@ chezmoi-managed dotfiles.
 https://www.chezmoi.io/user-guide/daily-operations/
 
 https://www.chezmoi.io/user-guide/frequently-asked-questions/usage/
+
+## Git GUIs on 4K displays (Linux)
+
+The Git GUI launchers apply a minimum 192-DPI Tk scale when the primary active
+monitor is at least 3840 x 2160 (including portrait orientation). Lower
+resolutions keep their existing scale, and an already larger scale is preserved.
+The monitor query uses `xrandr --listactivemonitors`; if it fails or cannot be
+parsed, scaling stays unchanged. Multiple 1080p monitors are checked individually.
+
+`~/.local/bin/wish` routes Git's `git-gui`, `git-citool`, and `gitk` scripts through
+`~/.local/share/git-tk-hidpi/launch.tcl`, and delegates other invocations to
+`/usr/bin/wish` unchanged. The `~/.local/bin/gitk` launcher is also valid Tcl,
+so Git GUI's history commands work when they launch it through wish directly.
+This requires `/usr/bin/wish`, `/usr/bin/gitk`, and `~/.local/bin` before
+`/usr/bin` in PATH. These launchers are excluded on non-Linux systems.
+
+Launch `gitk` or `git gui` normally. Scaling is selected when the application
+starts; restart it after changing the primary display or its resolution. It
+does not follow a window between monitors. Saved font families and point sizes
+are preserved, and existing Git GUI processes must be reopened to use the fix.

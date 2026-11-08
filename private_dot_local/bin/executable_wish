@@ -1,0 +1,10 @@
+#!/bin/sh
+# Git's launchers invoke wish via PATH. Leave every other Tk application alone.
+case "${1-}" in
+    */git-gui|git-gui|*/git-citool|git-citool|*/gitk|gitk)
+        exec /usr/bin/wish "$HOME/.local/share/git-tk-hidpi/launch.tcl" -name "${1##*/}" "$@"
+        ;;
+    *)
+        exec /usr/bin/wish "$@"
+        ;;
+esac
