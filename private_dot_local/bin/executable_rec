@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Toggle a screen recording (COSMIC/Wayland, 1080p30 + mic -> ~/Videos).
+# Bound to Ctrl+Alt+R. Feedback is audible, never on screen:
+#   blip          heard you
+#   blip          picker done (or not needed), pre-roll running
+#   shutter       rolling
+#   chime         stopped, file saved
+#   bell          aborted or failed
+#
+#   rec            toggle: start (3s pre-roll) or stop
+#   rec 15         start with a 15s pre-roll
+#   rec stop       stop
+#   rec status     what's going on, plus the tail of the log
+set -euo pipefail
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/rec"
+PID_FILE="$STATE/pid"
+ROLLING_FILE="$STATE/rolling"
+LAST_FILE="$STATE/last"
+LOG="$STATE/log"
+RUNNER="$HOME/.local/bin/rec-run.py"
+SOUNDS=/usr/share/sounds/freedesktop/stereo
+PREROLL_DEFAULT=3
+
+mkdir -p "$STATE"
+
+cue() { paplay "$SOUNDS/$1.oga" >/dev/null 2>&1 & }
+
+# PID of a live recorder, or empty. Verifies the process is really ours,
+# so a stale pidfile from a crash or reboot can't wedge the toggle.
+live_pid() {
+  [ -r "$PID_FILE" ] || return 0
+  local pid
+  pid=$(cat "$PID_FILE" 2>/dev/null) || return 0
+  [ -n "$pid" ] || return 0
+  if [ -r "/proc/$pid/cmdline" ] && tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q 'rec-run.py'; then
+    echo "$pid"
+  else
+    rm -f "$PID_FILE" "$ROLLING_FILE"
+  fi
+}
+
+start() {
+  local preroll="$1"
+  cue message                       # "heard you"
+  : > "$LOG"
+  setsid --fork "$RUNNER" --preroll "$preroll" >>"$LOG" 2>&1
+  # rec-run.py writes the pidfile itself before it talks to the portal.
+}
+
+stop() {
+  local pid="$1" f
+  # Only a run that reached capture has a rolling file; read it before the
+  # recorder deletes it on exit. No rolling file means it was still arming.
+  f=$(cat "$ROLLING_FILE" 2>/dev/null || true)
+  kill -INT "$pid" 2>/dev/null || true
+  for _ in $(seq 1 100); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    sleep 1
+  fi
+  if [ -n "$f" ] && [ -f "$f" ]; then
+    echo "saved: $f ($(du -h "$f" | cut -f1))"
+  else
+    echo "aborted before recording; no file written"
+  fi
+}
+
+case "${1:-toggle}" in
+  status)
+    pid=$(live_pid)
+    if [ -z "$pid" ]; then
+      echo "idle"
+      [ -r "$LAST_FILE" ] && echo "last: $(cat "$LAST_FILE")"
+    elif [ -r "$ROLLING_FILE" ]; then
+      echo "RECORDING (pid $pid) -> $(cat "$ROLLING_FILE")"
+    else
+      echo "arming (pid $pid) — picker or pre-roll"
+    fi
+    echo "--- log ---"
+    tail -n 15 "$LOG" 2>/dev/null || true
+    ;;
+  stop)
+    pid=$(live_pid)
+    [ -n "$pid" ] && stop "$pid" || echo "not recording"
+    ;;
+  toggle|"")
+    pid=$(live_pid)
+    if [ -n "$pid" ]; then stop "$pid"; else start "$PREROLL_DEFAULT"; fi
+    ;;
+  [0-9]*)
+    pid=$(live_pid)
+    if [ -n "$pid" ]; then
+      echo "already recording (pid $pid); 'rec stop' first" >&2
+      exit 1
+    fi
+    start "$1"
+    ;;
+  *)
+    echo "usage: rec [toggle|stop|status|<preroll-seconds>]" >&2
+    exit 2
+    ;;
+esac
