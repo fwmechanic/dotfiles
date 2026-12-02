@@ -313,29 +313,6 @@ codex_check_update() {
   fi
 }
 
-# cursor-agent wrapper
-export CA_DEFAULT_MODEL=gpt-5   # fallback if --model not provided
-
-ca() {
-  local args=("$@")
-
-  # Inject --model if not already present
-  local has_model=0
-  for a in "${args[@]}"; do
-    [[ $a == --model || $a == --model=* ]] && has_model=1 && break
-  done
-  if (( ! has_model )); then
-    args+=("--model=${CA_DEFAULT_MODEL:-gpt-5}")
-  fi
-
-  # Optional env toggles
-  [[ -n "$CA_PRINT" ]] && args+=("--print")
-  [[ -n "$CA_FULLSCREEN" ]] && args+=("--fullscreen")
-  [[ -n "$CA_BACKGROUND" ]] && args+=("--background")
-
-  command cursor-agent "${args[@]}"
-}
-
 # systemd user unit helper
 sysd-sync-user() {
   systemctl --user daemon-reload || return $?
