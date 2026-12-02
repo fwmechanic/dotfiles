@@ -8,12 +8,6 @@
 # Repo files that shouldn't deploy to ~/
 README.md
 
-# Exclude work files on non-work machines
-{{ if not .work_machine }}
-.work.sh
-.work_secrets.sh
-{{ end }}
-
 # Git's Tcl/Tk launchers use Linux system paths.
 {{ if ne .chezmoi.os "linux" }}
 .local/bin/wish
