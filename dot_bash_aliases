@@ -362,10 +362,48 @@ sysd-sync-user() {
 # Run Claude Code under subscription login only (no API billing).
 # Uses a subshell so env changes don't leak to your session.
 claude() (
-    unset ANTHROPIC_API_KEY ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE
-    export BROWSER="/usr/bin/google-chrome-stable"
-    echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY ANTHROPIC_API_URL=$ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE=$ANTHROPIC_API_KEY_FILE BROWSER=$BROWSER"
-    command claude --model 'claude-opus-4-6[1m]' --effort max "$@"
+    unset ANTHROPIC_API_KEY ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE OPENAI_API_KEY
+    # Subcommands (setup-token, mcp, auth, ...) take no session options, and
+    # --mcp-config <configs...> is a list: a bare word after it would be read
+    # as one more config file. Hand a subcommand to the binary untouched.
+    case "${1-}" in
+        agents|attach|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugin|plugins|purge|respawn|rm|setup-token|stop|kill|ultrareview|update|upgrade)
+            command claude "$@"; exit $? ;;
+    esac
+    local opts=()
+    # Land in a normal interactive session. `defaultToAgentsView` in
+    # ~/.claude.json is the real switch, but that file is live state every
+    # running session rewrites -- this cannot be clobbered.
+    export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
+
+    # personal.mcp.json pins chrome-devtools to host 127.0.0.1:9222. That is
+    # correct for repos with no browser config of their own, but wrong in a
+    # repo that binds its browser per worktree: a dev set publishes no ports,
+    # so the host endpoint is some OTHER environment's Chrome. Defer to a repo
+    # that declares its own chrome-devtools; inject the global one otherwise.
+    # No --strict-mcp-config here, so without this test both definitions merge.
+    local root
+    root="$(git rev-parse --show-toplevel 2>/dev/null)"
+    if [ -z "$root" ] || ! grep -q '"chrome-devtools"' "$root/.mcp.json" 2>/dev/null; then
+        opts+=( --mcp-config "$HOME/.config/claude/personal.mcp.json" )
+    fi
+
+    # opts+=( --model 'claude-opus-4-6[1m]' )
+    # opts+=( --effort max )
+    # opts+=( --fast )
+    echo "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY ANTHROPIC_API_URL=$ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE=$ANTHROPIC_API_KEY_FILE"
+
+    # What is actually being executed. %q-quoted so an empty or odd argument
+    # is visible rather than blending in, and on STDERR because stdout is the
+    # protocol for `claude -p`.
+    local shown=( "${opts[@]}" "$@" )
+    if [ ${#shown[@]} -eq 0 ]; then
+      printf '+ claude   (no arguments)\n' >&2
+    else
+      { printf '+ claude'; printf ' %q' "${shown[@]}"; printf '\n'; } >&2
+    fi
+
+    command claude "${opts[@]}" "$@"
 )
 
 # Force API-mode explicitly
@@ -373,9 +411,43 @@ claude-api() {
   command claude "$@"
 }
 
-playulaw() { play -t raw -r 8000 -e mu-law -b 8 "$1" ; }
+# Point codex's chrome-devtools MCP at THIS worktree's browser.
+#
+# ~/.codex/config.toml pins chrome-devtools to host 127.0.0.1:9222, and a dev
+# set publishes NO host ports -- so from a worktree with a pod that address is
+# some OTHER environment's Chrome. Codex has no per-project MCP config: a
+# server declared under [projects."<path>"] is SILENTLY ignored (measured
+# against a scratch CODEX_HOME). So the binding must be injected per call.
+#
+# The dotted key must be UNQUOTED. `mcp_servers."chrome-devtools".command`
+# creates a SECOND server literally named "chrome-devtools" and leaves the
+# original pointing at the host browser, with BOTH enabled.
 
-# Source work config (managed by chezmoi, only on work machines)
-[ -f ~/.work.sh ] && . ~/.work.sh
+
+codex() (
+    unset ANTHROPIC_API_KEY ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE OPENAI_API_KEY
+    local opts=()
+    local root
+    root="$(git rev-parse --show-toplevel 2>/dev/null)"
+    opts+=( --no-daemon )
+
+    if [ -n "$root" ]; then
+        if grep -q '"devset:chrome-mcp"' "$root/package.json" 2>/dev/null; then
+            opts+=( -c mcp_servers.chrome-devtools.command=pnpm )
+            opts+=( -c 'mcp_servers.chrome-devtools.args=["--silent","devset:chrome-mcp"]' )
+        fi
+
+        if grep -q '"devset:mcp"' "$root/package.json" 2>/dev/null; then
+            opts+=( -c mcp_servers.estimait.command=pnpm )
+            opts+=( -c 'mcp_servers.estimait.args=["--silent","devset:mcp"]' )
+        fi
+    fi
+
+    command codex "${opts[@]}" "$@"
+)
+
+podps() { podman ps --pod --format '{{.PodName}}\t{{.Names}}\t{{.Status}}' | sort ; }
+
+playulaw() { play -t raw -r 8000 -e mu-law -b 8 "$1" ; }
 
 echo "exiting ~/.bash_aliases"

@@ -57,3 +57,9 @@
 	insteadOf = git@github.com:fwmechanic/
 	insteadOf = ssh://git@github.com/fwmechanic/
 	insteadOf = https://github.com/fwmechanic/
+[credential "https://github.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !/usr/bin/gh auth git-credential
