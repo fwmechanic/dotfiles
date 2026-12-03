@@ -353,18 +353,6 @@ claude() (
     # running session rewrites -- this cannot be clobbered.
     export CLAUDE_CODE_DISABLE_AGENT_VIEW=1
 
-    # personal.mcp.json pins chrome-devtools to host 127.0.0.1:9222. That is
-    # correct for repos with no browser config of their own, but wrong in a
-    # repo that binds its browser per worktree: a dev set publishes no ports,
-    # so the host endpoint is some OTHER environment's Chrome. Defer to a repo
-    # that declares its own chrome-devtools; inject the global one otherwise.
-    # No --strict-mcp-config here, so without this test both definitions merge.
-    local root
-    root="$(git rev-parse --show-toplevel 2>/dev/null)"
-    if [ -z "$root" ] || ! grep -q '"chrome-devtools"' "$root/.mcp.json" 2>/dev/null; then
-        opts+=( --mcp-config "$HOME/.config/claude/personal.mcp.json" )
-    fi
-
     # opts+=( --model 'claude-opus-4-6[1m]' )
     # opts+=( --effort max )
     # opts+=( --fast )
