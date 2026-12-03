@@ -300,19 +300,6 @@ kc()  { k -x conmsg1 "$@" ; }
 shopt -s nullglob  # so bash won't error-out on interactive cmdlines which have 1+ wildcard expressions with no matches:
 shopt -s dotglob   # so bash globbing won't hide dotfiles and dotdirs (eg .git/), usually with annoying consequences
 
-# Codex CLI helpers
-codex-upgrade() { yarn global upgrade @openai/codex && codex --version ; }
-
-codex_check_update() {
-  local current latest
-  current=$(codex --version 2>/dev/null | awk '{print $2}')
-  latest=$(yarn info @openai/codex version --silent 2>/dev/null)
-  if [ "$latest" != "" ] && [ "$current" != "$latest" ]; then
-    echo "? Codex CLI $current is installed, but $latest is available."
-    echo "   Run: codex-upgrade"
-  fi
-}
-
 # systemd user unit helper
 sysd-sync-user() {
   systemctl --user daemon-reload || return $?
