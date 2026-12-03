@@ -363,39 +363,9 @@ claude-api() {
   command claude "$@"
 }
 
-# Point codex's chrome-devtools MCP at THIS worktree's browser.
-#
-# ~/.codex/config.toml pins chrome-devtools to host 127.0.0.1:9222, and a dev
-# set publishes NO host ports -- so from a worktree with a pod that address is
-# some OTHER environment's Chrome. Codex has no per-project MCP config: a
-# server declared under [projects."<path>"] is SILENTLY ignored (measured
-# against a scratch CODEX_HOME). So the binding must be injected per call.
-#
-# The dotted key must be UNQUOTED. `mcp_servers."chrome-devtools".command`
-# creates a SECOND server literally named "chrome-devtools" and leaves the
-# original pointing at the host browser, with BOTH enabled.
-
-
 codex() (
     unset ANTHROPIC_API_KEY ANTHROPIC_API_URL ANTHROPIC_API_KEY_FILE OPENAI_API_KEY
-    local opts=()
-    local root
-    root="$(git rev-parse --show-toplevel 2>/dev/null)"
-    opts+=( --no-daemon )
-
-    if [ -n "$root" ]; then
-        if grep -q '"devset:chrome-mcp"' "$root/package.json" 2>/dev/null; then
-            opts+=( -c mcp_servers.chrome-devtools.command=pnpm )
-            opts+=( -c 'mcp_servers.chrome-devtools.args=["--silent","devset:chrome-mcp"]' )
-        fi
-
-        if grep -q '"devset:mcp"' "$root/package.json" 2>/dev/null; then
-            opts+=( -c mcp_servers.estimait.command=pnpm )
-            opts+=( -c 'mcp_servers.estimait.args=["--silent","devset:mcp"]' )
-        fi
-    fi
-
-    command codex "${opts[@]}" "$@"
+    command codex --no-daemon "$@"
 )
 
 podps() { podman ps --pod --format '{{.PodName}}\t{{.Names}}\t{{.Status}}' | sort ; }
