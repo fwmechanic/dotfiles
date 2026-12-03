@@ -50,9 +50,6 @@
 	process = git-lfs filter-process
 	required = true
 
-[includeIf "gitdir:~/devicepros/"]
-	path = ~/devicepros/.gitconfig
-
 [url "git@github-fwmechanic:fwmechanic/"]
 	insteadOf = git@github.com:fwmechanic/
 	insteadOf = ssh://git@github.com/fwmechanic/
